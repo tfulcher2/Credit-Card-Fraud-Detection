@@ -1,0 +1,10 @@
+.DS_Store
+.idea/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Large/source datasets and generated local artifacts
+creditcard.csv
+*.json
+shap_outputs/
