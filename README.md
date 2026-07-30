@@ -28,9 +28,30 @@ The project uses the Kaggle Credit Card Fraud Detection dataset. It contains:
 - `Time`, representing seconds elapsed since the first transaction
 - `Amount`, containing the transaction amount
 
-Download the dataset separately and place `creditcard.csv` in the project
-directory. The dataset is not included in this repository because of its size
-and the dataset publisher's terms.
+### Downloading and using the dataset
+
+1. Open the [Credit Card Fraud dataset on Kaggle](https://www.kaggle.com/datasets/joebeachcapital/credit-card-fraud).
+2. Sign in to Kaggle or create a free Kaggle account if prompted.
+3. Select **Download** on the dataset page.
+4. Extract the downloaded ZIP archive.
+5. Copy `creditcard.csv` into this project's top-level directory, alongside
+   `combined_credit_card_fraud.py`.
+6. Install the project requirements and run:
+
+   ```bash
+   python combined_credit_card_fraud.py
+   ```
+
+The script uses `creditcard.csv` from the current directory by default. If you
+keep the CSV elsewhere, provide its location with `--csv`:
+
+```bash
+python combined_credit_card_fraud.py --csv /path/to/creditcard.csv
+```
+
+The CSV must retain its original headers, including `Time`, `Amount`, `Class`,
+and PCA features `V1` through `V28`. The dataset is not stored in this
+repository because of its size and the dataset publisher's terms.
 
 ## Requirements
 
