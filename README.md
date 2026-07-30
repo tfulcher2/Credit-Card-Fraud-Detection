@@ -39,6 +39,7 @@ and the dataset publisher's terms.
 - pandas
 - scikit-learn
 - SHAP
+- Matplotlib
 
 Create and activate a virtual environment:
 
@@ -85,6 +86,14 @@ To skip SHAP calculations:
 python combined_credit_card_fraud.py --no-shap
 ```
 
+The script displays one metric bar chart for each trained model and a grouped
+chart comparing accuracy, precision, recall, and F1-score. To run without
+opening chart windows, use:
+
+```bash
+python combined_credit_card_fraud.py --no-plots
+```
+
 SHAP calculations use bounded samples to keep explanation time manageable. You
 can change those limits:
 
@@ -94,8 +103,8 @@ python combined_credit_card_fraud.py \
   --shap-background 50
 ```
 
-All evaluation metrics and SHAP feature rankings are printed in the terminal;
-the script does not write result files.
+All evaluation metrics and SHAP feature rankings are printed in the terminal.
+Charts are displayed interactively, and the script does not write result files.
 
 ## Data preprocessing
 

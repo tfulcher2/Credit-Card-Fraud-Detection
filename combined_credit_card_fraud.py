@@ -3,6 +3,8 @@
 import argparse
 import time
 
+import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import shap
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
@@ -12,6 +14,9 @@ from sklearn.metrics import (
     average_precision_score,
     classification_report,
     confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
     roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
@@ -20,6 +25,13 @@ from sklearn.svm import SVC
 
 
 MODEL_NAMES = ("logistic", "gradient_boosting", "svm", "random_forest")
+MODEL_LABELS = {
+    "logistic": "Logistic Regression",
+    "gradient_boosting": "Gradient Boosting",
+    "svm": "RBF SVM",
+    "random_forest": "Random Forest",
+}
+PLOT_METRICS = ("Accuracy", "Precision", "Recall", "F1-score")
 
 
 def load_data(csv_path):
@@ -99,8 +111,14 @@ def split_and_scale(df):
 
 def print_results(name, y_test, y_pred, probabilities=None):
     """Print common classification metrics."""
+    metrics = {
+        "Accuracy": accuracy_score(y_test, y_pred),
+        "Precision": precision_score(y_test, y_pred, zero_division=0),
+        "Recall": recall_score(y_test, y_pred, zero_division=0),
+        "F1-score": f1_score(y_test, y_pred, zero_division=0),
+    }
     print(f"\n{'=' * 20} {name} {'=' * 20}")
-    print("Accuracy:", accuracy_score(y_test, y_pred))
+    print("Accuracy:", metrics["Accuracy"])
     print("\nConfusion matrix:")
     print(confusion_matrix(y_test, y_pred))
     print("\nClassification report:")
@@ -108,6 +126,62 @@ def print_results(name, y_test, y_pred, probabilities=None):
     if probabilities is not None:
         print("ROC-AUC:", roc_auc_score(y_test, probabilities))
         print("Average precision:", average_precision_score(y_test, probabilities))
+    return metrics
+
+
+def add_bar_labels(axis, bars):
+    """Add percentage labels above bars."""
+    for bar in bars:
+        value = bar.get_height()
+        axis.text(
+            bar.get_x() + bar.get_width() / 2,
+            value + 0.02,
+            f"{value:.1%}",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+        )
+
+
+def plot_model_metrics(results):
+    """Display per-model metric charts and one grouped comparison chart."""
+    colors = ("#4C78A8", "#F58518", "#54A24B", "#E45756")
+
+    for model_name, metrics in results.items():
+        figure, axis = plt.subplots(figsize=(8, 5))
+        values = [metrics[metric] for metric in PLOT_METRICS]
+        bars = axis.bar(PLOT_METRICS, values, color=colors)
+        axis.set_title(f"{MODEL_LABELS[model_name]} Performance")
+        axis.set_ylabel("Score")
+        axis.set_ylim(0, 1.12)
+        axis.grid(axis="y", linestyle="--", alpha=0.35)
+        add_bar_labels(axis, bars)
+        figure.tight_layout()
+
+    figure, axis = plt.subplots(figsize=(11, 6))
+    model_names = list(results)
+    positions = np.arange(len(model_names))
+    width = 0.2
+    for index, (metric, color) in enumerate(zip(PLOT_METRICS, colors)):
+        values = [results[model_name][metric] for model_name in model_names]
+        axis.bar(
+            positions + (index - 1.5) * width,
+            values,
+            width,
+            label=metric,
+            color=color,
+        )
+
+    axis.set_title("Model Performance Comparison")
+    axis.set_ylabel("Score")
+    axis.set_ylim(0, 1.08)
+    axis.set_xticks(positions, [MODEL_LABELS[name] for name in model_names])
+    axis.grid(axis="y", linestyle="--", alpha=0.35)
+    axis.legend()
+    figure.tight_layout()
+
+    print("\nDisplaying performance charts. Close the chart windows to exit.")
+    plt.show()
 
 
 def explain_model(
@@ -165,8 +239,8 @@ def run_logistic_regression(X_train, X_test, y_train, y_test):
     model.fit(X_train, y_train)
     y_pred = model.predict(X_test)
     probabilities = model.predict_proba(X_test)[:, 1]
-    print_results("Logistic Regression", y_test, y_pred, probabilities)
-    return model
+    metrics = print_results("Logistic Regression", y_test, y_pred, probabilities)
+    return model, metrics
 
 
 def run_gradient_boosting(X_train, X_test, y_train, y_test):
@@ -184,8 +258,8 @@ def run_gradient_boosting(X_train, X_test, y_train, y_test):
     model.fit(X_train, y_train)
     y_pred = model.predict(X_test)
     probabilities = model.predict_proba(X_test)[:, 1]
-    print_results("Gradient Boosting", y_test, y_pred, probabilities)
-    return model
+    metrics = print_results("Gradient Boosting", y_test, y_pred, probabilities)
+    return model, metrics
 
 
 def run_svm(X_train, X_test, y_train, y_test):
@@ -198,10 +272,10 @@ def run_svm(X_train, X_test, y_train, y_test):
     )
     print("\nTraining RBF SVM (this is the slowest model)...", flush=True)
     model.fit(X_train, y_train)
-    print_results(
+    metrics = print_results(
         "RBF SVM", y_test, model.predict(X_test), model.decision_function(X_test)
     )
-    return model
+    return model, metrics
 
 
 def run_random_forest(X_train, X_test, y_train, y_test):
@@ -215,8 +289,8 @@ def run_random_forest(X_train, X_test, y_train, y_test):
     model.fit(X_train, y_train)
     y_pred = model.predict(X_test)
     probabilities = model.predict_proba(X_test)[:, 1]
-    print_results("Random Forest", y_test, y_pred, probabilities)
-    return model
+    metrics = print_results("Random Forest", y_test, y_pred, probabilities)
+    return model, metrics
 
 
 def parse_args():
@@ -233,6 +307,9 @@ def parse_args():
     )
     parser.add_argument(
         "--no-shap", action="store_true", help="Skip SHAP explanations"
+    )
+    parser.add_argument(
+        "--no-plots", action="store_true", help="Skip interactive metric charts"
     )
     parser.add_argument(
         "--shap-samples",
@@ -263,9 +340,11 @@ def main():
         "svm": run_svm,
         "random_forest": run_random_forest,
     }
+    model_results = {}
     for model_name in args.models:
         started = time.perf_counter()
-        model = runners[model_name](*data)
+        model, metrics = runners[model_name](*data)
+        model_results[model_name] = metrics
         if not args.no_shap:
             explain_model(
                 model,
@@ -277,6 +356,9 @@ def main():
             )
         elapsed = time.perf_counter() - started
         print(f"Finished {model_name} in {elapsed:.1f} seconds.", flush=True)
+
+    if not args.no_plots:
+        plot_model_metrics(model_results)
 
 
 if __name__ == "__main__":
